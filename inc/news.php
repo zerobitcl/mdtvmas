@@ -739,6 +739,15 @@ function news_process_cover(string $tmpPath, string $id): ?array
     news_ensure_dirs();
     $prefix = NEWS_UPLOAD_DIR . '/' . $id;
 
+    // Limpiar variantes previas (webp/jpg) para no dejar huérfanos al re-subir
+    foreach (glob($prefix . '-*.*') ?: [] as $old) {
+        // Conservar inline images de este post
+        if (str_contains(basename($old), '-inline-')) {
+            continue;
+        }
+        @unlink($old);
+    }
+
     // Full: max 1600 wide
     $fullSrc = news_load_oriented($tmpPath);
     if ($fullSrc === null) {
@@ -856,4 +865,51 @@ function news_datetime_local_to_iso(string $local): string
     } catch (Throwable) {
         return $local;
     }
+}
+
+/**
+ * Lee channel_info desde data/config.json (páginas SSR de noticias).
+ *
+ * @return array<string,mixed>
+ */
+function news_channel_info(): array
+{
+    static $cached = null;
+    if (is_array($cached)) {
+        return $cached;
+    }
+    $path = __DIR__ . '/../data/config.json';
+    $defaults = [
+        'name'              => 'MDTV+',
+        'tagline'           => 'La Señal Oficial del Deporte en Atacama',
+        'whatsapp'          => '+56962397613',
+        'email_contacto'    => 'contacto@mdtvmas.cl',
+        'email_ventas'      => 'ventas@mdtvmas.cl',
+        'youtube_url'       => 'https://www.youtube.com/@mdtvmas',
+        'youtube_subscribe' => 'https://www.youtube.com/@mdtvmas?sub_confirmation=1',
+        'instagram'         => 'https://www.instagram.com/md.tvmas/',
+        'facebook'          => 'https://www.facebook.com/profile.php?id=61561203236561',
+        'website'           => 'https://mdtvmas.cl',
+        'region'            => 'Región de Atacama, Chile',
+        'whatsapp_pitch_msg'=> 'Hola MDTV+, quiero cotizar publicidad en las transmisiones',
+    ];
+    if (!is_file($path)) {
+        $cached = $defaults;
+        return $cached;
+    }
+    $data = json_decode((string)file_get_contents($path), true);
+    $info = is_array($data['channel_info'] ?? null) ? $data['channel_info'] : [];
+    $cached = array_merge($defaults, $info);
+    return $cached;
+}
+
+function news_cover_alt(array $post): string
+{
+    $cover = is_array($post['cover'] ?? null) ? $post['cover'] : [];
+    $alt = trim((string)($cover['alt'] ?? ''));
+    if ($alt !== '') {
+        return $alt;
+    }
+    $title = trim((string)($post['title'] ?? ''));
+    return $title !== '' ? $title : 'Noticia MDTV+';
 }

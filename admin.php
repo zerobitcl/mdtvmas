@@ -299,31 +299,88 @@ function normalize_whatsapp_link(string $value): string
 
 function datetime_local_to_iso(string $local): string
 {
-    $local = trim($local);
-    if ($local === '') {
-        return '';
-    }
-    // datetime-local: 2026-11-08T16:00 → ISO Chile -03:00
-    if (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $local)) {
-        return $local . ':00-03:00';
-    }
-    if (preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/', $local)) {
-        return $local . '-03:00';
-    }
-    return $local;
+    // America/Santiago (DST -03:00 / invierno -04:00) — misma lógica que noticias
+    return news_datetime_local_to_iso($local);
 }
 
 function iso_to_datetime_local(string $iso): string
 {
-    $iso = trim($iso);
-    if ($iso === '') {
+    return news_iso_to_datetime_local($iso);
+}
+
+function sanitize_http_url(string $value, int $maxLen = 400): string
+{
+    $value = trim($value);
+    if ($value === '') {
         return '';
     }
-    try {
-        $dt = new DateTimeImmutable($iso);
-        return $dt->format('Y-m-d\TH:i');
-    } catch (Throwable) {
-        return substr($iso, 0, 16);
+    if (strlen($value) > $maxLen) {
+        $value = substr($value, 0, $maxLen);
+    }
+    if (!preg_match('#^https?://#i', $value)) {
+        $value = 'https://' . ltrim($value, '/');
+    }
+    $filtered = filter_var($value, FILTER_VALIDATE_URL);
+    return is_string($filtered) ? $filtered : '';
+}
+
+function sanitize_email_field(string $value): string
+{
+    $value = trim($value);
+    if ($value === '') {
+        return '';
+    }
+    $filtered = filter_var($value, FILTER_VALIDATE_EMAIL);
+    return is_string($filtered) ? $filtered : '';
+}
+
+function youtube_subscribe_from_url(string $youtubeUrl, string $fallback = ''): string
+{
+    $youtubeUrl = trim($youtubeUrl);
+    if ($youtubeUrl === '') {
+        return $fallback;
+    }
+    if (str_contains($youtubeUrl, 'sub_confirmation=1')) {
+        return $youtubeUrl;
+    }
+    $sep = str_contains($youtubeUrl, '?') ? '&' : '?';
+    return $youtubeUrl . $sep . 'sub_confirmation=1';
+}
+
+/**
+ * Borra logos de auspiciadores en /assets/uploads que ya no están referenciados.
+ *
+ * @param list<array<string,mixed>> $oldSponsors
+ * @param list<array<string,mixed>> $newSponsors
+ */
+function cleanup_orphan_sponsor_logos(array $oldSponsors, array $newSponsors): void
+{
+    $kept = [];
+    foreach ($newSponsors as $s) {
+        if (!is_array($s)) {
+            continue;
+        }
+        $url = trim((string)($s['logo_url'] ?? ''));
+        if ($url !== '' && str_starts_with($url, 'assets/uploads/') && !str_contains($url, '..')) {
+            $kept[$url] = true;
+        }
+    }
+    foreach ($oldSponsors as $s) {
+        if (!is_array($s)) {
+            continue;
+        }
+        $url = trim((string)($s['logo_url'] ?? ''));
+        if ($url === '' || isset($kept[$url])) {
+            continue;
+        }
+        // Solo borrar uploads locales (nunca assets/img/ del repo)
+        if (!str_starts_with($url, 'assets/uploads/') || str_contains($url, '..')) {
+            continue;
+        }
+        $abs = __DIR__ . '/' . $url;
+        if (is_file($abs)) {
+            @unlink($abs);
+        }
     }
 }
 
@@ -333,10 +390,62 @@ function merge_incoming_config(array $base, array $incoming): array
     $out = $base;
 
     if (isset($incoming['channel_info']) && is_array($incoming['channel_info'])) {
-        $out['channel_info'] = array_merge(
-            $base['channel_info'] ?? [],
-            $incoming['channel_info']
-        );
+        $ciIn = $incoming['channel_info'];
+        $ciBase = is_array($base['channel_info'] ?? null) ? $base['channel_info'] : [];
+
+        $name = trim((string)($ciIn['name'] ?? ($ciBase['name'] ?? 'MDTV+')));
+        if ($name === '') {
+            $name = 'MDTV+';
+        }
+        $name = mb_substr($name, 0, 60);
+
+        $tagline = trim((string)($ciIn['tagline'] ?? ($ciBase['tagline'] ?? '')));
+        $tagline = mb_substr($tagline, 0, 120);
+
+        $region = trim((string)($ciIn['region'] ?? ($ciBase['region'] ?? '')));
+        $region = mb_substr($region, 0, 80);
+
+        $pitch = trim((string)($ciIn['whatsapp_pitch_msg'] ?? ($ciBase['whatsapp_pitch_msg'] ?? '')));
+        $pitch = mb_substr($pitch, 0, 280);
+
+        $whatsappRaw = trim((string)($ciIn['whatsapp'] ?? ($ciBase['whatsapp'] ?? '')));
+        $whatsappDigits = preg_replace('/\D+/', '', $whatsappRaw) ?? '';
+        $whatsapp = $whatsappDigits !== '' ? ('+' . ltrim($whatsappDigits, '+')) : '';
+
+        $emailContacto = sanitize_email_field((string)($ciIn['email_contacto'] ?? ($ciBase['email_contacto'] ?? '')));
+        $emailVentas = sanitize_email_field((string)($ciIn['email_ventas'] ?? ($ciBase['email_ventas'] ?? '')));
+
+        $youtubeUrl = sanitize_http_url((string)($ciIn['youtube_url'] ?? ($ciBase['youtube_url'] ?? '')));
+        $youtubeSubIn = trim((string)($ciIn['youtube_subscribe'] ?? ''));
+        $youtubeSubscribe = $youtubeSubIn !== ''
+            ? sanitize_http_url($youtubeSubIn)
+            : youtube_subscribe_from_url($youtubeUrl, (string)($ciBase['youtube_subscribe'] ?? ''));
+
+        $youtubeHandle = trim((string)($ciIn['youtube_handle'] ?? ($ciBase['youtube_handle'] ?? '')));
+        if ($youtubeHandle !== '' && !str_starts_with($youtubeHandle, '@')) {
+            $youtubeHandle = '@' . ltrim($youtubeHandle, '@');
+        }
+        $youtubeHandle = mb_substr($youtubeHandle, 0, 40);
+
+        $instagram = sanitize_http_url((string)($ciIn['instagram'] ?? ($ciBase['instagram'] ?? '')));
+        $facebook = sanitize_http_url((string)($ciIn['facebook'] ?? ($ciBase['facebook'] ?? '')));
+        $website = sanitize_http_url((string)($ciIn['website'] ?? ($ciBase['website'] ?? 'https://mdtvmas.cl')));
+
+        $out['channel_info'] = [
+            'name'               => $name,
+            'tagline'            => $tagline,
+            'whatsapp'           => $whatsapp,
+            'email_contacto'     => $emailContacto,
+            'email_ventas'       => $emailVentas,
+            'youtube_handle'     => $youtubeHandle,
+            'youtube_url'        => $youtubeUrl,
+            'youtube_subscribe'  => $youtubeSubscribe,
+            'instagram'          => $instagram,
+            'facebook'           => $facebook,
+            'website'            => $website !== '' ? $website : 'https://mdtvmas.cl',
+            'region'             => $region,
+            'whatsapp_pitch_msg' => $pitch,
+        ];
     }
 
     if (isset($incoming['live_stream']) && is_array($incoming['live_stream'])) {
@@ -581,6 +690,9 @@ if ($action === 'save' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!save_config($merged)) {
         json_response(['ok' => false, 'error' => 'No se pudo escribir config.json. Revisa permisos de /data'], 500);
     }
+    $oldSponsors = is_array($base['sponsors'] ?? null) ? $base['sponsors'] : [];
+    $newSponsors = is_array($merged['sponsors'] ?? null) ? $merged['sponsors'] : [];
+    cleanup_orphan_sponsor_logos($oldSponsors, $newSponsors);
     json_response(['ok' => true, 'message' => 'Señal actualizada', 'config' => $merged]);
 }
 
@@ -864,7 +976,7 @@ $nextLocal = iso_to_datetime_local((string)($config['live_stream']['next_match_i
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#07090E">
   <title>MDTV+ STUDIO — Cabina de Control</title>
@@ -1037,14 +1149,14 @@ $nextLocal = iso_to_datetime_local((string)($config['live_stream']['next_match_i
     /* Layout */
     .wrap { max-width: 720px; margin: 0 auto; padding: 14px 12px 24px; }
     .tabs {
-      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px;
       margin-bottom: 14px; position: sticky; top: var(--top); z-index: 30;
       background: rgba(7,9,14,.92); backdrop-filter: blur(10px);
       padding: 8px 0;
     }
     .tabs__btn {
-      min-height: 46px; padding: 8px 4px; border-radius: 10px;
-      font-size: .68rem; font-weight: 700; color: var(--dim);
+      min-height: 46px; padding: 8px 3px; border-radius: 10px;
+      font-size: .62rem; font-weight: 700; color: var(--dim); line-height: 1.2;
       border: 1px solid var(--border); background: var(--card);
     }
     .tabs__btn.is-active {
@@ -1386,7 +1498,7 @@ $nextLocal = iso_to_datetime_local((string)($config['live_stream']['next_match_i
 
     @media (min-width: 640px) {
       .badge-grid { grid-template-columns: repeat(3, 1fr); }
-      .tabs__btn { font-size: .78rem; }
+      .tabs__btn { font-size: .78rem; padding: 8px 6px; }
     }
   </style>
   <meta name="csrf-token" content="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -1424,7 +1536,7 @@ $nextLocal = iso_to_datetime_local((string)($config['live_stream']['next_match_i
       <span class="status-pill is-live" id="air-status"><span class="dot"></span><span id="air-status-text">AL AIRE</span></span>
     </div>
     <div class="topbar__actions">
-      <a class="btn-ghost" href="index.html" target="_blank" rel="noopener">Ver Web ↗</a>
+      <a class="btn-ghost" href="./" target="_blank" rel="noopener">Ver Web ↗</a>
       <form method="post" action="admin.php" style="display:inline;margin:0">
         <input type="hidden" name="action" value="logout">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -1435,10 +1547,11 @@ $nextLocal = iso_to_datetime_local((string)($config['live_stream']['next_match_i
 
   <div class="wrap">
     <nav class="tabs" role="tablist">
-      <button type="button" class="tabs__btn is-active" data-tab="live" role="tab" aria-selected="true">En Vivo &amp; Marcador</button>
+      <button type="button" class="tabs__btn is-active" data-tab="live" role="tab" aria-selected="true">En Vivo</button>
       <button type="button" class="tabs__btn" data-tab="sponsors" role="tab" aria-selected="false">Auspiciadores</button>
-      <button type="button" class="tabs__btn" data-tab="schedule" role="tab" aria-selected="false">Cartelera &amp; VOD</button>
+      <button type="button" class="tabs__btn" data-tab="schedule" role="tab" aria-selected="false">Cartelera</button>
       <button type="button" class="tabs__btn" data-tab="news" role="tab" aria-selected="false">Noticias</button>
+      <button type="button" class="tabs__btn" data-tab="channel" role="tab" aria-selected="false">Canal</button>
     </nav>
 
     <!-- TAB 1 -->
@@ -1587,6 +1700,72 @@ $nextLocal = iso_to_datetime_local((string)($config['live_stream']['next_match_i
         <p class="card__hint">Pega el link de YouTube y el título. La miniatura se genera sola.</p>
         <div id="vod-list"></div>
         <button type="button" class="btn-add" id="add-vod">+ Agregar repetición</button>
+      </section>
+    </div>
+
+    <!-- TAB 5: Canal & Redes -->
+    <div class="panel" id="panel-channel" role="tabpanel" hidden>
+      <section class="card">
+        <h2 class="card__title">Identidad del Canal</h2>
+        <p class="card__hint">Nombre, eslogan y región que se muestran en la web y el pie de página.</p>
+        <div class="field">
+          <label for="ch-name">Nombre del canal</label>
+          <input type="text" id="ch-name" maxlength="60" placeholder="MDTV+">
+        </div>
+        <div class="field">
+          <label for="ch-tagline">Eslogan / bajada</label>
+          <input type="text" id="ch-tagline" maxlength="120" placeholder="La Señal Oficial del Deporte en Atacama">
+        </div>
+        <div class="field">
+          <label for="ch-region">Región</label>
+          <input type="text" id="ch-region" maxlength="80" placeholder="Región de Atacama, Chile">
+        </div>
+        <div class="field">
+          <label for="ch-website">Sitio web (URL canónica)</label>
+          <input type="url" id="ch-website" maxlength="400" placeholder="https://mdtvmas.cl" inputmode="url">
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Contacto</h2>
+        <p class="card__hint">WhatsApp y correos que aparecen en el pie y en cotizaciones.</p>
+        <div class="field">
+          <label for="ch-whatsapp">WhatsApp (con código de país)</label>
+          <input type="tel" id="ch-whatsapp" maxlength="20" placeholder="+56962397613" inputmode="tel">
+        </div>
+        <div class="field">
+          <label for="ch-wa-pitch">Mensaje prellenado de cotización WhatsApp</label>
+          <textarea id="ch-wa-pitch" rows="3" maxlength="280" placeholder="Hola MDTV+, quiero cotizar publicidad en las transmisiones"></textarea>
+        </div>
+        <div class="field">
+          <label for="ch-email-contacto">Correo general</label>
+          <input type="email" id="ch-email-contacto" maxlength="120" placeholder="contacto@mdtvmas.cl" inputmode="email" autocomplete="email">
+        </div>
+        <div class="field">
+          <label for="ch-email-ventas">Correo comercial / ventas</label>
+          <input type="email" id="ch-email-ventas" maxlength="120" placeholder="ventas@mdtvmas.cl" inputmode="email">
+        </div>
+      </section>
+
+      <section class="card">
+        <h2 class="card__title">Redes Sociales</h2>
+        <p class="card__hint">Si dejas un campo vacío, ese ícono se oculta en la web pública.</p>
+        <div class="field">
+          <label for="ch-youtube-url">YouTube (canal o URL)</label>
+          <input type="url" id="ch-youtube-url" maxlength="400" placeholder="https://www.youtube.com/@mdtvmas" inputmode="url">
+        </div>
+        <div class="field">
+          <label for="ch-youtube-handle">Handle de YouTube</label>
+          <input type="text" id="ch-youtube-handle" maxlength="40" placeholder="@mdtvmas">
+        </div>
+        <div class="field">
+          <label for="ch-instagram">Instagram</label>
+          <input type="url" id="ch-instagram" maxlength="400" placeholder="https://www.instagram.com/md.tvmas/" inputmode="url">
+        </div>
+        <div class="field">
+          <label for="ch-facebook">Facebook</label>
+          <input type="url" id="ch-facebook" maxlength="400" placeholder="https://www.facebook.com/..." inputmode="url">
+        </div>
       </section>
     </div>
 
@@ -2031,7 +2210,8 @@ $nextLocal = iso_to_datetime_local((string)($config['live_stream']['next_match_i
           datetime_local,
           date,
           time,
-          iso: datetime_local ? datetime_local + ":00-03:00" : "",
+          // El servidor convierte datetime_local → ISO con America/Santiago (DST correcto)
+          iso: "",
           featured: (card.querySelector('[data-f="featured"]')?.value || "0") === "1",
         };
       });
@@ -2126,6 +2306,47 @@ $nextLocal = iso_to_datetime_local((string)($config['live_stream']['next_match_i
       renderSponsors();
       renderUpcoming();
       renderVods();
+      hydrateChannel(cfg.channel_info || {});
+    }
+
+    function hydrateChannel(info) {
+      const set = (id, val) => {
+        const el = $(id);
+        if (el) el.value = val || "";
+      };
+      set("#ch-name", info.name);
+      set("#ch-tagline", info.tagline);
+      set("#ch-region", info.region);
+      set("#ch-website", info.website);
+      set("#ch-whatsapp", info.whatsapp);
+      set(
+        "#ch-wa-pitch",
+        info.whatsapp_pitch_msg ||
+          "Hola MDTV+, quiero cotizar publicidad en las transmisiones"
+      );
+      set("#ch-email-contacto", info.email_contacto);
+      set("#ch-email-ventas", info.email_ventas);
+      set("#ch-youtube-url", info.youtube_url);
+      set("#ch-youtube-handle", info.youtube_handle);
+      set("#ch-instagram", info.instagram);
+      set("#ch-facebook", info.facebook);
+    }
+
+    function collectChannelFromDom() {
+      return {
+        name: ($("#ch-name")?.value || "").trim(),
+        tagline: ($("#ch-tagline")?.value || "").trim(),
+        region: ($("#ch-region")?.value || "").trim(),
+        website: ($("#ch-website")?.value || "").trim(),
+        whatsapp: ($("#ch-whatsapp")?.value || "").trim(),
+        whatsapp_pitch_msg: ($("#ch-wa-pitch")?.value || "").trim(),
+        email_contacto: ($("#ch-email-contacto")?.value || "").trim(),
+        email_ventas: ($("#ch-email-ventas")?.value || "").trim(),
+        youtube_url: ($("#ch-youtube-url")?.value || "").trim(),
+        youtube_handle: ($("#ch-youtube-handle")?.value || "").trim(),
+        instagram: ($("#ch-instagram")?.value || "").trim(),
+        facebook: ($("#ch-facebook")?.value || "").trim(),
+      };
     }
 
     function collectPayload() {
@@ -2137,6 +2358,7 @@ $nextLocal = iso_to_datetime_local((string)($config['live_stream']['next_match_i
       const ytId = extractYoutubeId(ytInput) || state.youtubeId;
 
       return {
+        channel_info: collectChannelFromDom(),
         live_stream: {
           is_live: state.seasonPaused ? false : state.isLive,
           season_paused: state.seasonPaused,
@@ -2240,6 +2462,8 @@ $nextLocal = iso_to_datetime_local((string)($config['live_stream']['next_match_i
           $("#panel-schedule").hidden = tab !== "schedule";
           const newsPanel = $("#panel-news");
           if (newsPanel) newsPanel.hidden = tab !== "news";
+          const channelPanel = $("#panel-channel");
+          if (channelPanel) channelPanel.hidden = tab !== "channel";
 
           const savebar = $("#savebar");
           const newsSavebar = $("#news-savebar");
@@ -2418,7 +2642,7 @@ $nextLocal = iso_to_datetime_local((string)($config['live_stream']['next_match_i
     bind();
   })();
   </script>
-  <script src="assets/js/admin-news.js" defer></script>
+  <script src="assets/js/admin-news.js?v=<?= (int)(@filemtime(__DIR__ . '/assets/js/admin-news.js') ?: time()) ?>" defer></script>
 <?php endif; ?>
 </body>
 </html>

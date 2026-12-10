@@ -699,8 +699,8 @@ h3 {
   padding: 24px 16px;
   text-align: center;
   background:
-    linear-gradient(180deg, rgba(7, 9, 14, 0.55) 0%, rgba(7, 9, 14, 0.88) 100%),
-    url("https://images.unsplash.com/photo-1522778119026-d647f0596c20?w=1600&q=80") center / cover no-repeat;
+    linear-gradient(180deg, rgba(7, 9, 14, 0.62) 0%, rgba(7, 9, 14, 0.92) 100%),
+    url("../img/og-cover.jpg") center / cover no-repeat;
 }
 
 .standby__label {

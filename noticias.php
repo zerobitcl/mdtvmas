@@ -52,16 +52,24 @@ if ($queryParts) {
     $canonical .= '?' . implode('&', $queryParts);
 }
 
+$channel = news_channel_info();
+$channelName = (string)($channel['name'] ?? 'MDTV+');
+$channelTagline = (string)($channel['tagline'] ?? 'La Señal Oficial del Deporte en Atacama');
+$channelRegion = (string)($channel['region'] ?? 'Región de Atacama, Chile');
+
 $ogTitle = $catFilter !== ''
-    ? ('Noticias de ' . $catFilter . ' | MDTV+')
-    : 'Noticias | MDTV+ — Deporte en Atacama';
-$ogDesc = 'Lo último del fútbol y el deporte en la Región de Atacama. Noticias oficiales de MDTV+.';
-$ogImage = news_abs_url('assets/img/logo.png');
+    ? ('Noticias de ' . $catFilter . ' | ' . $channelName)
+    : ('Noticias | ' . $channelName . ' — Deporte en Atacama');
+$ogDesc = 'Lo último del fútbol y el deporte en ' . $channelRegion . '. Noticias oficiales de ' . $channelName . '.';
+$ogImage = news_abs_url('assets/img/og-cover.jpg');
 if ($featured && !empty($featured['cover']['og'])) {
     $ogImage = news_abs_url((string)$featured['cover']['og']);
 }
 
 header('Cache-Control: public, max-age=60');
+
+$cssV = @filemtime(__DIR__ . '/assets/css/styles.css') ?: time();
+$newsCssV = @filemtime(__DIR__ . '/assets/css/news.css') ?: time();
 
 function news_list_url(int $page, string $cat = ''): string
 {
@@ -100,6 +108,9 @@ function news_list_url(int $page, string $cat = ''): string
   <meta property="og:url" content="<?= h($canonical) ?>">
   <meta property="og:locale" content="es_CL">
   <meta property="og:image" content="<?= h($ogImage) ?>">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="<?= h($ogTitle) ?>">
@@ -111,14 +122,14 @@ function news_list_url(int $page, string $cat = ''): string
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/styles.css">
-  <link rel="stylesheet" href="/assets/css/news.css">
+  <link rel="stylesheet" href="/assets/css/styles.css?v=<?= (int)$cssV ?>">
+  <link rel="stylesheet" href="/assets/css/news.css?v=<?= (int)$newsCssV ?>">
 </head>
 <body>
   <header class="news-site-header">
     <div class="news-site-header__inner">
-      <a href="/" class="logo" aria-label="MDTV+ Inicio">
-        <img class="logo__img" src="/assets/img/logo.png" alt="MDTV+" width="120" height="120" decoding="async">
+      <a href="/" class="logo" aria-label="<?= h($channelName) ?> Inicio">
+        <img class="logo__img" src="/assets/img/logo.png" alt="<?= h($channelName) ?>" width="319" height="321" decoding="async">
       </a>
       <nav class="news-site-header__nav" aria-label="Navegación">
         <a href="/noticias">Noticias</a>
@@ -154,7 +165,7 @@ function news_list_url(int $page, string $cat = ''): string
         <div class="news-featured__media">
           <?php $fThumb = (string)($featured['cover']['card'] ?? $featured['cover']['full'] ?? $featured['cover']['og'] ?? ''); ?>
           <?php if ($fThumb !== ''): ?>
-          <img src="/<?= h($fThumb) ?>" alt="<?= h((string)($featured['cover']['alt'] ?? $featured['title'] ?? '')) ?>" width="1200" height="675" fetchpriority="high" decoding="async">
+          <img src="/<?= h($fThumb) ?>" alt="<?= h(news_cover_alt($featured)) ?>" width="1200" height="675" fetchpriority="high" decoding="async">
           <?php endif; ?>
         </div>
         <div class="news-featured__body">
@@ -175,7 +186,7 @@ function news_list_url(int $page, string $cat = ''): string
           <div class="news-card__thumb">
             <?php $thumb = (string)($p['cover']['card'] ?? $p['cover']['og'] ?? ''); ?>
             <?php if ($thumb !== ''): ?>
-            <img src="/<?= h($thumb) ?>" alt="" width="800" height="450" loading="lazy" decoding="async">
+            <img src="/<?= h($thumb) ?>" alt="<?= h(news_cover_alt($p)) ?>" width="800" height="450" loading="lazy" decoding="async">
             <?php endif; ?>
           </div>
           <div class="news-card__body">
@@ -206,8 +217,8 @@ function news_list_url(int $page, string $cat = ''): string
   <footer class="site-footer">
     <div class="site-footer__inner">
       <div class="site-footer__brand">
-        <img class="logo__img logo__img--footer" src="/assets/img/logo.png" alt="MDTV+" width="120" height="120" loading="lazy" decoding="async">
-        <p>La Señal Oficial del Deporte en Atacama</p>
+        <img class="logo__img logo__img--footer" src="/assets/img/logo.png" alt="<?= h($channelName) ?>" width="319" height="321" loading="lazy" decoding="async">
+        <p><?= h($channelTagline) ?></p>
       </div>
       <nav class="site-footer__nav" aria-label="Enlaces">
         <a href="/">Inicio</a>
@@ -215,7 +226,7 @@ function news_list_url(int $page, string $cat = ''): string
         <a href="/#envivo">En Vivo</a>
         <a href="/#comercial">Anuncia Aquí</a>
       </nav>
-      <p class="site-footer__copy">© <?= date('Y') ?> MDTV+. Todos los derechos reservados.</p>
+      <p class="site-footer__copy">© <?= date('Y') ?> <?= h($channelName) ?>. Todos los derechos reservados.</p>
     </div>
   </footer>
 </body>

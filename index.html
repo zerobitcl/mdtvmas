@@ -14,17 +14,17 @@
   <meta property="og:description" content="Mira gratis el fútbol de Tercera División A/B y el deporte de la Región de Atacama. Transmisión oficial en vivo por MDTV+.">
   <meta property="og:url" content="https://mdtvmas.cl/">
   <meta property="og:locale" content="es_CL">
-  <meta property="og:image" content="https://mdtvmas.cl/assets/img/logo.png">
-  <meta property="og:image:secure_url" content="https://mdtvmas.cl/assets/img/logo.png">
-  <meta property="og:image:type" content="image/png">
-  <meta property="og:image:width" content="1024">
-  <meta property="og:image:height" content="1024">
+  <meta property="og:image" content="https://mdtvmas.cl/assets/img/og-cover.jpg">
+  <meta property="og:image:secure_url" content="https://mdtvmas.cl/assets/img/og-cover.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="MDTV+ — Transmisión deportiva en vivo Región de Atacama">
 
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="🔴 MDTV+ EN VIVO | Deporte en Atacama">
   <meta name="twitter:description" content="Señal oficial del fútbol regional y Tercera División. Mira gratis en mdtvmas.cl">
-  <meta name="twitter:image" content="https://mdtvmas.cl/assets/img/logo.png">
+  <meta name="twitter:image" content="https://mdtvmas.cl/assets/img/og-cover.jpg">
 
   <title>MDTV+ | La Señal Oficial del Deporte en Atacama</title>
 
@@ -34,9 +34,10 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/css/styles.css">
+  <link rel="stylesheet" href="assets/css/styles.css?v=20261210">
 
-  <script type="application/ld+json">
+  <!-- Schema base; BroadcastEvent se sincroniza desde config.json vía app.js -->
+  <script type="application/ld+json" id="mdtv-jsonld">
   {
     "@context": "https://schema.org",
     "@graph": [
@@ -60,41 +61,6 @@
         ],
         "email": "contacto@mdtvmas.cl",
         "telephone": "+56962397613"
-      },
-      {
-        "@type": "BroadcastEvent",
-        "@id": "https://mdtvmas.cl/#broadcast",
-        "name": "Deportes Vallenar vs Municipal Mejillones",
-        "description": "Tercera División B - Grupo Norte | Fecha 14. Transmisión oficial por MDTV+.",
-        "isLiveBroadcast": true,
-        "startDate": "2026-11-04T15:00:00-03:00",
-        "broadcastOfEvent": {
-          "@type": "SportsEvent",
-          "name": "Deportes Vallenar vs Municipal Mejillones",
-          "sport": "Soccer",
-          "homeTeam": {
-            "@type": "SportsTeam",
-            "name": "Deportes Vallenar"
-          },
-          "awayTeam": {
-            "@type": "SportsTeam",
-            "name": "Municipal Mejillones"
-          },
-          "location": {
-            "@type": "StadiumOrArena",
-            "name": "Estadio Municipal Nelson Rojas",
-            "address": {
-              "@type": "PostalAddress",
-              "addressLocality": "Vallenar",
-              "addressRegion": "Atacama",
-              "addressCountry": "CL"
-            }
-          }
-        },
-        "publishedBy": {
-          "@id": "https://mdtvmas.cl/#organization"
-        },
-        "inLanguage": "es-CL"
       }
     ]
   }
@@ -129,7 +95,7 @@
   <header class="site-header" id="site-header">
     <div class="site-header__inner">
       <a href="/" class="logo" aria-label="MDTV+ Inicio">
-        <img class="logo__img" src="assets/img/logo.png" alt="MDTV+ Streaming" width="160" height="160" decoding="async">
+        <img class="logo__img" src="assets/img/logo.png" alt="MDTV+ Streaming" width="319" height="321" decoding="async">
       </a>
 
       <nav class="nav" aria-label="Navegación principal">
@@ -311,10 +277,10 @@
 
       <div class="comunidad__grid">
         <article class="comunidad__card">
-          <img src="assets/img/promo-redes.jpg" alt="Síguenos en Facebook y suscríbete a YouTube MDTV+" width="1200" height="675" loading="lazy" decoding="async">
+          <img src="assets/img/promo-redes.jpg" alt="Síguenos en Facebook y suscríbete a YouTube MDTV+" width="1024" height="577" loading="lazy" decoding="async">
         </article>
         <article class="comunidad__card">
-          <img src="assets/img/promo-narracion.jpg" alt="Narración en vivo MDTV+" width="1200" height="675" loading="lazy" decoding="async">
+          <img src="assets/img/promo-narracion.jpg" alt="Narración en vivo MDTV+" width="1024" height="595" loading="lazy" decoding="async">
         </article>
       </div>
 
@@ -367,8 +333,8 @@
   <footer class="site-footer">
     <div class="site-footer__inner">
       <div class="site-footer__brand">
-        <img class="logo__img logo__img--footer" src="assets/img/logo.png" alt="MDTV+ Streaming" width="160" height="160" loading="lazy" decoding="async">
-        <p>La Señal Oficial del Deporte en Atacama</p>
+        <img class="logo__img logo__img--footer" src="assets/img/logo.png" alt="MDTV+ Streaming" width="319" height="321" loading="lazy" decoding="async">
+        <p id="footer-tagline">La Señal Oficial del Deporte en Atacama</p>
       </div>
 
       <div class="site-footer__social" aria-label="Redes sociales">
@@ -400,11 +366,11 @@
         <a href="#comunidad">Comunidad</a>
         <a href="#comercial">Anuncia Aquí</a>
       </nav>
-      <p class="site-footer__seal">Plataforma optimizada para streaming de alta velocidad · Región de Atacama, Chile</p>
-      <p class="site-footer__copy">© <span id="year"></span> MDTV+. Todos los derechos reservados.</p>
+      <p class="site-footer__seal">Plataforma optimizada para streaming de alta velocidad · <span id="footer-region">Región de Atacama, Chile</span></p>
+      <p class="site-footer__copy">© <span id="year"></span> <span id="footer-brand">MDTV+</span>. Todos los derechos reservados.</p>
     </div>
   </footer>
 
-  <script src="assets/js/app.js" defer></script>
+  <script src="assets/js/app.js?v=20261210" defer></script>
 </body>
 </html>

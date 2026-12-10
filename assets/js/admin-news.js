@@ -474,11 +474,16 @@
       state.slugLocked = data.post.status === "published";
       $("#news-slug").value = data.post.slug || "";
       $("#news-slug").disabled = state.slugLocked;
+      // Sincronizar radios de estado con lo guardado
+      $$('input[name="news-status"]').forEach((r) => {
+        r.checked = r.value === (data.post.status || "draft");
+      });
       clearAutosave(payload.id);
       clearAutosave(data.post.id);
       state.dirty = false;
       updateSlugPreview();
       updatePreviewButtons();
+      updatePublishButton();
       toast("✅ " + (data.message || "Guardado"));
       await loadList();
     } catch (err) {
@@ -536,13 +541,14 @@
           method: "POST",
           body: {
             ...collectEditor(),
-            title: title.length >= 5 ? title : "Borrador sin título xx",
+            title: title.length >= 5 ? title : "Borrador de noticia",
             status: "draft",
           },
         });
         state.post.id = data.post.id;
         state.post.slug = data.post.slug;
         $("#news-slug").value = data.post.slug || "";
+        updatePreviewButtons();
       } catch (err) {
         toast("❌ " + (err.message || "Guarda un borrador antes de subir imágenes"), true);
         return;

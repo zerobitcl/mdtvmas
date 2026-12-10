@@ -24,6 +24,8 @@
       facebook: "https://www.facebook.com/profile.php?id=61561203236561",
       website: "https://mdtvmas.cl",
       region: "Región de Atacama, Chile",
+      whatsapp_pitch_msg:
+        "Hola MDTV+, quiero cotizar publicidad en las transmisiones",
     },
     live_stream: {
       is_live: true,
@@ -121,32 +123,28 @@
         title: "Deportes Vallenar 3-1 Provincial Ovalle",
         date: "2026-10-25",
         tournament: "Tercera División B - Fecha 12",
-        thumbnail:
-          "https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=800&q=80",
+        thumbnail: "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
         youtube_id: "jfKfPfyJRdk",
       },
       {
         title: "Mun. Mejillones 2-2 Deportes Copiapó B",
         date: "2026-10-18",
         tournament: "Tercera División B - Fecha 11",
-        thumbnail:
-          "https://images.unsplash.com/photo-1459865264687-595d652de67e?w=800&q=80",
+        thumbnail: "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
         youtube_id: "jfKfPfyJRdk",
       },
       {
         title: "Atlético Copiapó 0-2 Deportes Vallenar",
         date: "2026-10-11",
         tournament: "Tercera División B - Fecha 10",
-        thumbnail:
-          "https://images.unsplash.com/photo-1522778119026-d647f0596c20?w=800&q=80",
+        thumbnail: "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
         youtube_id: "jfKfPfyJRdk",
       },
       {
         title: "Deportes Tocopilla 1-4 Mun. Mejillones",
         date: "2026-10-04",
         tournament: "Tercera División B - Fecha 9",
-        thumbnail:
-          "https://images.unsplash.com/photo-1508098682722-e99c43a406b2?w=800&q=80",
+        thumbnail: "https://i.ytimg.com/vi/jfKfPfyJRdk/hqdefault.jpg",
         youtube_id: "jfKfPfyJRdk",
       },
     ],
@@ -299,57 +297,191 @@
     return phone ? `Contacto · ${phone}` : "";
   }
 
+  function setLinkVisibility(el, href) {
+    if (!el) return;
+    if (href) {
+      el.href = href;
+      el.hidden = false;
+      el.style.removeProperty("display");
+    } else {
+      el.removeAttribute("href");
+      el.hidden = true;
+      el.style.display = "none";
+    }
+  }
+
   function applyChannelLinks() {
     const info = state.config?.channel_info || {};
     const wa = waDigits(info.whatsapp);
     const ytSub =
       info.youtube_subscribe ||
-      "https://www.youtube.com/@mdtvmas?sub_confirmation=1";
-    const ig = info.instagram || "https://www.instagram.com/md.tvmas/";
-    const fb =
-      info.facebook ||
-      "https://www.facebook.com/profile.php?id=61561203236561";
-    const mailC = info.email_contacto || "contacto@mdtvmas.cl";
-    const mailV = info.email_ventas || "ventas@mdtvmas.cl";
-    const phoneDisplay = `+${wa.replace(/^56/, "56 ").replace(/^56 9/, "56 9 ")}`;
+      (info.youtube_url
+        ? info.youtube_url.includes("sub_confirmation=1")
+          ? info.youtube_url
+          : `${info.youtube_url}${info.youtube_url.includes("?") ? "&" : "?"}sub_confirmation=1`
+        : "");
+    const ig = String(info.instagram || "").trim();
+    const fb = String(info.facebook || "").trim();
+    const mailC = String(info.email_contacto || "").trim();
+    const mailV = String(info.email_ventas || "").trim();
+    const pitch =
+      String(info.whatsapp_pitch_msg || "").trim() ||
+      "Hola MDTV+, quiero cotizar publicidad en las transmisiones";
 
     $$('[data-social="youtube-sub"]').forEach((el) => {
-      el.href = ytSub;
+      setLinkVisibility(el, ytSub || "");
     });
     $$('[data-social="instagram"]').forEach((el) => {
-      el.href = ig;
+      setLinkVisibility(el, ig);
     });
     $$('[data-social="facebook"]').forEach((el) => {
-      el.href = fb;
+      setLinkVisibility(el, fb);
     });
     $$('[data-social="whatsapp"]').forEach((el) => {
-      el.href = `https://wa.me/${wa}`;
+      setLinkVisibility(el, wa ? `https://wa.me/${wa}` : "");
     });
 
     const comercial = $("#comercial-wa");
     if (comercial) {
-      comercial.href = `https://wa.me/${wa}?text=${encodeURIComponent(
-        "Hola MDTV+, quiero cotizar publicidad en las transmisiones"
-      )}`;
+      setLinkVisibility(
+        comercial,
+        wa
+          ? `https://wa.me/${wa}?text=${encodeURIComponent(pitch)}`
+          : ""
+      );
     }
 
     const phoneEl = $('[data-contact="phone"]');
     if (phoneEl) {
-      phoneEl.href = `tel:+${wa}`;
-      phoneEl.textContent = phoneDisplay.includes("9")
-        ? `+56 9 ${wa.slice(-8).replace(/(\d{4})(\d{4})/, "$1 $2")}`
-        : `+${wa}`;
+      if (wa) {
+        phoneEl.href = `tel:+${wa}`;
+        phoneEl.textContent =
+          wa.length >= 11 && wa.startsWith("56")
+            ? `+56 9 ${wa.slice(-8).replace(/(\d{4})(\d{4})/, "$1 $2")}`
+            : `+${wa}`;
+        phoneEl.hidden = false;
+        phoneEl.style.removeProperty("display");
+      } else {
+        phoneEl.hidden = true;
+        phoneEl.style.display = "none";
+      }
     }
     const mailCEl = $('[data-contact="email-contacto"]');
     if (mailCEl) {
-      mailCEl.href = `mailto:${mailC}`;
-      mailCEl.textContent = mailC;
+      if (mailC) {
+        mailCEl.href = `mailto:${mailC}`;
+        mailCEl.textContent = mailC;
+        mailCEl.hidden = false;
+        mailCEl.style.removeProperty("display");
+      } else {
+        mailCEl.hidden = true;
+        mailCEl.style.display = "none";
+      }
     }
     const mailVEl = $('[data-contact="email-ventas"]');
     if (mailVEl) {
-      mailVEl.href = `mailto:${mailV}`;
-      mailVEl.textContent = mailV;
+      if (mailV) {
+        mailVEl.href = `mailto:${mailV}`;
+        mailVEl.textContent = mailV;
+        mailVEl.hidden = false;
+        mailVEl.style.removeProperty("display");
+      } else {
+        mailVEl.hidden = true;
+        mailVEl.style.display = "none";
+      }
     }
+
+    const taglineEl = $("#footer-tagline");
+    if (taglineEl && info.tagline) {
+      taglineEl.textContent = info.tagline;
+    }
+    const regionEl = $("#footer-region");
+    if (regionEl && info.region) {
+      regionEl.textContent = info.region;
+    }
+    const brandEl = $("#footer-brand");
+    if (brandEl && info.name) {
+      brandEl.textContent = info.name;
+    }
+  }
+
+  function updateJsonLd() {
+    const el = $("#mdtv-jsonld");
+    if (!el || !state.config) return;
+
+    const info = state.config.channel_info || {};
+    const ls = state.config.live_stream || {};
+    const origin = info.website || "https://mdtvmas.cl";
+    const sameAs = [
+      info.youtube_url,
+      info.instagram,
+      info.facebook,
+      info.whatsapp ? `https://wa.me/${waDigits(info.whatsapp)}` : "",
+    ].filter(Boolean);
+
+    const org = {
+      "@type": "SportsOrganization",
+      "@id": `${origin}/#organization`,
+      name: info.name || "MDTV+",
+      alternateName: "MDTV Mas",
+      url: origin,
+      logo: `${origin}/assets/img/logo.png`,
+      description:
+        info.tagline ||
+        "Canal líder de transmisión deportiva en vivo de la Región de Atacama y Tercera División A/B de Chile.",
+      areaServed: {
+        "@type": "AdministrativeArea",
+        name: info.region || "Región de Atacama, Chile",
+      },
+      sameAs,
+      email: info.email_contacto || undefined,
+      telephone: info.whatsapp || undefined,
+    };
+
+    const graph = [org];
+    const paused = Boolean(ls.season_paused);
+    const matchTitle = ls.match_title || ls.next_match_title || "";
+
+    if (!paused && matchTitle) {
+      graph.push({
+        "@type": "BroadcastEvent",
+        "@id": `${origin}/#broadcast`,
+        name: matchTitle,
+        description: `${ls.tournament || "Transmisión oficial"} por ${info.name || "MDTV+"}.`,
+        isLiveBroadcast: Boolean(ls.is_live),
+        startDate: ls.next_match_iso || undefined,
+        broadcastOfEvent: {
+          "@type": "SportsEvent",
+          name: matchTitle,
+          sport: "Soccer",
+          homeTeam: {
+            "@type": "SportsTeam",
+            name: ls.home_team?.name || "Local",
+          },
+          awayTeam: {
+            "@type": "SportsTeam",
+            name: ls.away_team?.name || "Visita",
+          },
+          location: {
+            "@type": "StadiumOrArena",
+            name: ls.stadium || "Estadio",
+            address: {
+              "@type": "PostalAddress",
+              addressRegion: "Atacama",
+              addressCountry: "CL",
+            },
+          },
+        },
+        publishedBy: { "@id": `${origin}/#organization` },
+        inLanguage: "es-CL",
+      });
+    }
+
+    el.textContent = JSON.stringify(
+      { "@context": "https://schema.org", "@graph": graph },
+      null,
+      2
+    );
   }
 
   function renderScorebug() {
@@ -827,7 +959,7 @@
       .slice(0, 3)
       .map((p) => {
         const thumb = p.cover?.card || p.cover?.og || "";
-        const alt = p.cover?.alt || "";
+        const alt = p.cover?.alt || p.title || "Noticia MDTV+";
         return `
         <a class="news-home-card" href="/noticias/${escapeAttr(p.slug)}">
           <div class="news-home-card__thumb">
@@ -862,16 +994,32 @@
     }
   }
 
+  let newsFeedStarted = false;
+
+  function startNewsFeed() {
+    if (newsFeedStarted) return;
+    newsFeedStarted = true;
+    const section = $("#noticias");
+    if (section) section.hidden = false;
+    loadNewsFeed();
+  }
+
   function setupNewsLazy() {
     const section = $("#noticias");
     if (!section) return;
+
+    // Deep-link #noticias → cargar de inmediato
+    if (window.location.hash === "#noticias") {
+      startNewsFeed();
+      return;
+    }
 
     // Observar cartelera (siempre en el flujo): la sección noticias
     // solo se muestra si el feed trae posts (evita skeletons eternos).
     const target = $("#cartelera") || section;
 
     if (!("IntersectionObserver" in window)) {
-      loadNewsFeed();
+      startNewsFeed();
       return;
     }
 
@@ -879,13 +1027,22 @@
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         io.disconnect();
-        // Mostrar skeletons solo al disparar la carga
-        section.hidden = false;
-        loadNewsFeed();
+        startNewsFeed();
       },
       { rootMargin: "400px 0px" }
     );
     io.observe(target);
+
+    window.addEventListener("hashchange", () => {
+      if (window.location.hash === "#noticias") {
+        startNewsFeed();
+      }
+    });
+
+    // Clicks a #noticias en nav (mismo documento) antes del hashchange
+    $$('a[href="#noticias"]').forEach((a) => {
+      a.addEventListener("click", () => startNewsFeed());
+    });
   }
 
   /* ------------------------------------------------------------------
@@ -1057,6 +1214,17 @@
     if (upcomingChanged) renderUpcoming();
     if (vodChanged) renderVod();
     if (channelChanged) applyChannelLinks();
+    if (
+      scoreChanged ||
+      badgeChanged ||
+      metaChanged ||
+      youtubeChanged ||
+      wentLive ||
+      wentStandby ||
+      channelChanged
+    ) {
+      updateJsonLd();
+    }
   }
 
   async function pollRemoteConfig() {
@@ -1175,6 +1343,7 @@
 
     renderTicker();
     applyChannelLinks();
+    updateJsonLd();
     renderScorebug();
     renderPlayer({ forceRemount: true });
     renderFicha();

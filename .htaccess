@@ -52,8 +52,9 @@ ServerSignature Off
 </IfModule>
 
 <IfModule mod_headers.c>
+  <!-- Sin immutable: el ?v=filemtime en HTML permite invalidar al instante -->
   <FilesMatch "\.(css|js)$">
-    Header set Cache-Control "public, max-age=604800, immutable"
+    Header set Cache-Control "public, max-age=604800, must-revalidate"
   </FilesMatch>
   <FilesMatch "\.(jpg|jpeg|png|gif|webp|svg|ico|woff|woff2)$">
     Header set Cache-Control "public, max-age=2592000"

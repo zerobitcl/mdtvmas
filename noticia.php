@@ -26,7 +26,18 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 
 function noticia_is_admin(): bool
 {
-    return !empty($_SESSION['mdtv_studio_auth']);
+    if (empty($_SESSION['mdtv_studio_auth'])) {
+        return false;
+    }
+    // Misma idle timeout que admin.php (2 h)
+    $idleSeconds = 7200;
+    $ts = (int)($_SESSION['mdtv_studio_auth_at'] ?? 0);
+    if ($ts > 0 && (time() - $ts) > $idleSeconds) {
+        $_SESSION = [];
+        return false;
+    }
+    $_SESSION['mdtv_studio_auth_at'] = time();
+    return true;
 }
 
 function h(?string $s): string
@@ -79,15 +90,20 @@ if ($isPreview) {
 $related = (!$notFound && $post) ? news_related($post, 3) : [];
 $reading = (!$notFound && $post) ? news_reading_minutes((string)($post['body_html'] ?? '')) : 1;
 
-$title = $notFound ? 'Noticia no encontrada | MDTV+' : ((string)$post['title'] . ' | MDTV+');
+$channel = news_channel_info();
+$channelName = (string)($channel['name'] ?? 'MDTV+');
+$channelTagline = (string)($channel['tagline'] ?? 'La Señal Oficial del Deporte en Atacama');
+$ytSubscribe = (string)($channel['youtube_subscribe'] ?? 'https://www.youtube.com/@mdtvmas?sub_confirmation=1');
+
+$title = $notFound ? ('Noticia no encontrada | ' . $channelName) : ((string)$post['title'] . ' | ' . $channelName);
 $excerpt = $notFound ? 'La noticia que buscas no existe o aún no está publicada.' : (string)($post['excerpt'] ?? '');
 $canonical = $notFound ? news_abs_url('noticias') : news_public_url((string)$post['slug']);
 $ogImage = (!$notFound && !empty($post['cover']['og']))
     ? news_abs_url((string)$post['cover']['og'])
-    : news_abs_url('assets/img/logo.png');
+    : news_abs_url('assets/img/og-cover.jpg');
 $coverFull = (!$notFound) ? (string)($post['cover']['full'] ?? '') : '';
 $coverCard = (!$notFound) ? (string)($post['cover']['card'] ?? '') : '';
-$coverAlt = (!$notFound) ? (string)($post['cover']['alt'] ?? ($post['title'] ?? '')) : '';
+$coverAlt = (!$notFound && $post) ? news_cover_alt($post) : $channelName;
 $publishedAt = (!$notFound) ? (string)($post['published_at'] ?? '') : '';
 $updatedAt = (!$notFound) ? (string)($post['updated_at'] ?? $publishedAt) : '';
 $category = (!$notFound) ? (string)($post['category'] ?? '') : '';
@@ -189,8 +205,13 @@ function news_share_buttons(string $modifier = ''): void
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/styles.css">
-  <link rel="stylesheet" href="/assets/css/news.css">
+  <?php
+    $cssV = @filemtime(__DIR__ . '/assets/css/styles.css') ?: time();
+    $newsCssV = @filemtime(__DIR__ . '/assets/css/news.css') ?: time();
+    $newsJsV = @filemtime(__DIR__ . '/assets/js/news.js') ?: time();
+  ?>
+  <link rel="stylesheet" href="/assets/css/styles.css?v=<?= (int)$cssV ?>">
+  <link rel="stylesheet" href="/assets/css/news.css?v=<?= (int)$newsCssV ?>">
   <?php if (!$notFound && $coverFull !== ''): ?>
   <link rel="preload" as="image" href="/<?= h(ltrim($coverCard !== '' ? $coverCard : $coverFull, '/')) ?>" fetchpriority="high">
   <?php endif; ?>
@@ -205,8 +226,8 @@ function news_share_buttons(string $modifier = ''): void
 
   <header class="news-site-header">
     <div class="news-site-header__inner">
-      <a href="/" class="logo" aria-label="MDTV+ Inicio">
-        <img class="logo__img" src="/assets/img/logo.png" alt="MDTV+" width="120" height="120" decoding="async">
+      <a href="/" class="logo" aria-label="<?= h($channelName) ?> Inicio">
+        <img class="logo__img" src="/assets/img/logo.png" alt="<?= h($channelName) ?>" width="319" height="321" decoding="async">
       </a>
       <nav class="news-site-header__nav" aria-label="Navegación">
         <a href="/noticias">Noticias</a>
@@ -268,11 +289,13 @@ function news_share_buttons(string $modifier = ''): void
       </div>
 
       <aside class="article-cta" aria-label="Ver transmisión en vivo">
-        <h2 class="article-cta__title">Mira el próximo partido EN VIVO en MDTV+</h2>
-        <p class="article-cta__text">La señal oficial del deporte en Atacama. Gratis, en vivo y en mdtvmas.cl.</p>
+        <h2 class="article-cta__title">Mira el próximo partido EN VIVO en <?= h($channelName) ?></h2>
+        <p class="article-cta__text"><?= h($channelTagline) ?>. Gratis, en vivo y en mdtvmas.cl.</p>
         <div class="article-cta__actions">
           <a class="btn btn--primary" href="/#envivo">Ir a En Vivo</a>
-          <a class="btn btn--subscribe" href="https://www.youtube.com/@mdtvmas?sub_confirmation=1" target="_blank" rel="noopener noreferrer">Suscríbete en YouTube</a>
+          <?php if ($ytSubscribe !== ''): ?>
+          <a class="btn btn--subscribe" href="<?= h($ytSubscribe) ?>" target="_blank" rel="noopener noreferrer">Suscríbete en YouTube</a>
+          <?php endif; ?>
         </div>
       </aside>
 
@@ -285,9 +308,10 @@ function news_share_buttons(string $modifier = ''): void
             <div class="news-card__thumb">
               <?php
                 $thumb = (string)($r['cover']['card'] ?? $r['cover']['og'] ?? '');
+                $rAlt = news_cover_alt($r);
                 if ($thumb !== ''):
               ?>
-              <img src="/<?= h($thumb) ?>" alt="" width="800" height="450" loading="lazy" decoding="async">
+              <img src="/<?= h($thumb) ?>" alt="<?= h($rAlt) ?>" width="800" height="450" loading="lazy" decoding="async">
               <?php endif; ?>
             </div>
             <div class="news-card__body">
@@ -309,8 +333,8 @@ function news_share_buttons(string $modifier = ''): void
   <footer class="site-footer" style="margin-top:40px">
     <div class="site-footer__inner">
       <div class="site-footer__brand">
-        <img class="logo__img logo__img--footer" src="/assets/img/logo.png" alt="MDTV+" width="120" height="120" loading="lazy" decoding="async">
-        <p>La Señal Oficial del Deporte en Atacama</p>
+        <img class="logo__img logo__img--footer" src="/assets/img/logo.png" alt="<?= h($channelName) ?>" width="319" height="321" loading="lazy" decoding="async">
+        <p><?= h($channelTagline) ?></p>
       </div>
       <nav class="site-footer__nav" aria-label="Enlaces">
         <a href="/">Inicio</a>
@@ -318,10 +342,10 @@ function news_share_buttons(string $modifier = ''): void
         <a href="/#envivo">En Vivo</a>
         <a href="/#comercial">Anuncia Aquí</a>
       </nav>
-      <p class="site-footer__copy">© <?= date('Y') ?> MDTV+. Todos los derechos reservados.</p>
+      <p class="site-footer__copy">© <?= date('Y') ?> <?= h($channelName) ?>. Todos los derechos reservados.</p>
     </div>
   </footer>
 
-  <script src="/assets/js/news.js" defer></script>
+  <script src="/assets/js/news.js?v=<?= (int)$newsJsV ?>" defer></script>
 </body>
 </html>
