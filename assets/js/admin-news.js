@@ -137,7 +137,8 @@
     };
     if (formData) {
       opts.body = formData;
-    } else if (body !== null) {
+    } else if (body !== null && method !== "GET" && method !== "HEAD") {
+      // GET/HEAD no admiten body en fetch; el id viaja por querystring
       opts.headers["Content-Type"] = "application/json";
       opts.body = JSON.stringify(body);
     }
